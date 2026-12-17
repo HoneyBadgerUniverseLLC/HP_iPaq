@@ -3,6 +3,8 @@
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
+static char interchange[TG_RLE_CAP];
+static uint8_t snapshot[TG_SNAPSHOT_SIZE];
 static struct {uint16_t left;uint16_t pixel[SCREEN_W*SCREEN_H];uint16_t right;} surface;
 int main(void){
  Appliance a;TG g,h;unsigned i;
@@ -30,6 +32,41 @@ int main(void){
  surface.left=0xdead;surface.right=0xbeef;appliance_draw(&a,surface.pixel);
  assert(surface.left==0xdead&&surface.right==0xbeef);
  assert(surface.pixel[0]!=surface.pixel[(GRID_Y+2)*SCREEN_W+GRID_X+2]);
+ {
+  const unsigned pop[]={5,3,4,32,6,8,5,7,7,9,48,36};
+  unsigned j;
+  for(i=0;i<tg_catalog_count();++i){
+   tg_mode(&g,TG_LIFE);
+   assert(tg_catalog_load(&g,i));
+   if(g.population!=pop[i]){fprintf(stderr,"pattern %s population %lu expected %u\n",tg_catalog_name(i),g.population,pop[i]);return 1;}
+   if(i!=3){
+    size_t n=tg_rle_export(&g,interchange,sizeof interchange);assert(n>0);
+    assert(tg_rle_import(&h,interchange,n));assert(h.mode==g.mode&&!memcmp(h.cell,g.cell,TG_N));
+   }
+  }
+  tg_catalog_load(&g,10);h=g;for(i=0;i<3;++i)tg_step(&g);assert(!memcmp(g.cell,h.cell,TG_N));
+  tg_mode(&g,TG_LIFE);tg_catalog_load(&g,4);h=g;tg_step(&g);tg_step(&g);assert(!memcmp(g.cell,h.cell,TG_N));
+  tg_mode(&g,TG_HIGH);tg_random(&g,42);for(i=0;i<10;++i)tg_step(&g);
+  h=g;assert(tg_snapshot_encode(&g,snapshot));tg_clear(&g);
+  assert(tg_snapshot_decode(&g,snapshot,sizeof snapshot));assert(g.generation==h.generation&&g.population==h.population&&g.mode==h.mode&&g.wrap==h.wrap&&!memcmp(g.cell,h.cell,TG_N));
+  snapshot[23]^=1;assert(!tg_snapshot_decode(&g,snapshot,sizeof snapshot)&&!memcmp(g.cell,h.cell,TG_N));
+  assert(!tg_snapshot_decode(&g,snapshot,sizeof snapshot-1));
+  {
+   const char *bad[]={"x=49,y=2\n2o!", "x=3,y=2\n4o!", "x=3,y=2\n3o$3o$o!", "x=3,y=2\n0o!", "x=3,y=2,rule=B2/S4\no!", "x=3,y=2\n3o", "x=3,y=2\n3o!x"};
+   for(j=0;j<sizeof bad/sizeof bad[0];++j){assert(!tg_rle_import(&g,bad[j],strlen(bad[j])));assert(g.mode==h.mode&&!memcmp(g.cell,h.cell,TG_N));}
+  }
+  for(i=0;i<TG_MODES;++i){
+   tg_mode(&g,i);tg_random(&g,456+i);tg_step(&g);assert(tg_snapshot_encode(&g,snapshot));h=g;
+   tg_clear(&g);assert(tg_snapshot_decode(&g,snapshot,sizeof snapshot));assert(g.generation==h.generation&&g.population==h.population&&!memcmp(g.cell,h.cell,TG_N));
+  }
+  appliance_init(&a);appliance_action(&a,'v');assert(a.has_slot);appliance_action(&a,'c');assert(a.grid.population==0);appliance_action(&a,'o');assert(a.grid.population==5);
+  appliance_action(&a,'c');appliance_action(&a,'l');assert(a.grid.population==5);
+  appliance_action(&a,'c');appliance_touch(&a,GRID_X,GRID_Y,1);appliance_touch(&a,GRID_X+20,GRID_Y,1);appliance_touch(&a,0,0,0);assert(a.grid.population==6);
+  appliance_action(&a,'o');assert(a.grid.population==0);
+  appliance_action(&a,'h');assert(a.page==1);appliance_touch(&a,70,268,1);assert(a.has_slot);appliance_touch(&a,0,0,0);
+  assert(appliance_import_rle(&a,"x=2,y=2,rule=B36/S23\n2o$2o!",strlen("x=2,y=2,rule=B36/S23\n2o$2o!")));assert(a.grid.mode==TG_HIGH&&a.grid.population==4);
+  puts("PASS 12 catalog patterns, oscillators, RLE round trips/rejection, 5-rule snapshot/CRC, undo, RAM save, continuous stylus stroke");
+ }
  printf("PASS five rules, patterns, wrap, touch/drag, buttons, timer, framebuffer bounds; state=%zu bytes\n",sizeof a);
  return 0;
 }

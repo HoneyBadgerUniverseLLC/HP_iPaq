@@ -2,10 +2,24 @@
 
 Target: Intel PXA255 ARMv5TE, 400 MHz; 64 MB SDRAM; 240 x 320 RGB565-class panel; stylus, navigation and application buttons; SD slot. HP reference: https://h10032.www1.hp.com/ctg/Manual/c00046424.pdf (Appendix B).
 
-Do not conflate the emulator board and iPAQ. The reference target is QEMU VersatilePB, with PL110-compatible LCD, PL011 UART and SP804 timer (QEMU hw/arm/versatilepb.c and hw/display/pl110.c). Its register map and RAM address are intentionally isolated in platform/versatile.
+Do not conflate the emulator board and iPAQ. QEMU VersatilePB uses PL110-compatible LCD, PL011 UART, SP804 timer, PL050 KMI and PL181 MMC; none are assumptions about the iPAQ. Its register map lives in platform/versatile. The FAT reader and appliance are portable.
 
-1. Await data cable; identify board, bootloader and existing ROM version. Establish a verified stock backup and recovery procedure. Use reversible RAM loading first if possible.
-2. Implement a separately linked PXA255 entry with verified physical memory and boot ABI. Confirm RAM, UART and timer before enabling drivers. No guessed GPIO settings or unsafe flash writes.
-3. Qualify panel timings, DMA descriptor layout, pixel format, backlight and touchscreen controller; calibrate stylus. Existing portable app touch-event interface is ready for a board adapter.
-4. Physical button handling, SD pattern files, suspend/resume, battery and safe power-off. Preserve independent recovery control.
-5. Only after RAM-boot qualification and backup/recovery verification consider a persistent direct-boot path. The original OS remains untouched until then.
+## RAM-only prototype — 0.2 Alpha
+
+The prototype in platform/pxa255 is linked at example address 0xa0100000 inside the PXA255 SDRAM bank beginning at 0xa0000000. This is not a confirmed free region on an actual unit. Override with make -B pxa PXA_LOAD_ADDR=... only after verifying the loader's memory map. The image, BSS and stack must all be reserved and disjoint from the boot-info block, framebuffer and mailbox.
+
+The custom ABI is defined in handoff.h and is **not** HaRET's or Linux's boot protocol. A future board-aware loader must enter in privileged ARM state with IRQ/FIQ masked, MMU and D-cache off, SDRAM initialized and unrelated DMA stopped; r0 points to the physical TosBootInfo. The loader must establish safe, continuous RGB565 LCD scanout and supply the physical framebuffer address, byte stride and reserved length. Validity guards reject malformed, overlapping or out-of-range addresses before use. The PXA255 CPU identity is checked before accessing its free-running OS timer (OSCR, 3.6864 MHz); the timer is read only. The prototype does not configure LCD registers, GPIO, flash or any other peripheral.
+
+The diagnostic TosMailbox contains status, CPU identity, timer and simulation counters, and a single acknowledged input event. A test harness can supply keys or touch coordinates; the physical touchscreen is not yet connected. There is no persistent storage on this target. The Unicorn PXA255 test executes the actual ARM binary with simulated SDRAM, framebuffer, timer and mailbox; it does not emulate the complete h4150 or qualify hardware.
+
+References:
+- Intel PXA255 Processor Developer's Manual: https://media.digikey.com/pdf/Data%20Sheets/Intel%20PDFs/PXA255_Man.pdf (memory map and OS timer).
+- Linux ARM boot protocol, a separate ABI: https://docs.kernel.org/6.5/arch/arm/booting.html
+
+## When the cable arrives
+
+1. Identify the exact unit, ROM version, connection and existing bootloader. Back up user data; establish an independently verified stock ROM/recovery procedure. Do not erase or flash.
+2. Investigate an appropriate reversible loader path from the existing CE environment. Verify memory layout, usable RAM, entry protocol and recovery. Implement a loader adapter for the custom handoff, or change the handoff as needed for the verified loader. Start with a minimal RAM-only framebuffer/timer diagnostic.
+3. Qualify the actual LCD controller, DMA descriptors, scanout format, panel timings and backlight. Identify touchscreen controller and buttons; implement and calibrate the real events. Use known board evidence, not guessed GPIO settings.
+4. Derive real SD-controller read-only access, then reuse the FAT reader. Investigate battery, power-off and suspend/resume.
+5. After reversible RAM-boot qualification and a verified recovery plan, consider persistent direct boot. The eventual aim is a standalone Tessera/OS appliance, not a Windows CE application; keep the stock system intact until that path is proven.
