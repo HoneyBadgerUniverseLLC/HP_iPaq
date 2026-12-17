@@ -1,25 +1,44 @@
 # Tessera/OS
 
-Honey Badger Universe LLC — an experimental dedicated cellular automata system for the HP iPAQ h4150.
+**A dedicated cellular automata operating system for the HP iPAQ h4150.**
 
-The goal is to turn the handheld into a standalone TesseraGrid appliance: boot directly into its simulation interface, without Windows CE or another general-purpose desktop. The freestanding ARMv5TE reference image uses a 240 × 320 portrait RGB565 framebuffer. The portable simulation engine is adapted from TesseraGrid Pocket (HP 620LX) under its original MIT license. This is a new system, not a replacement for existing TesseraGrid ports. See the [original Pocket/OS project notes](docs/POCKET_OS_ORIGINS.md).
+![Status](https://img.shields.io/badge/status-0.2%20Alpha-orange) ![License](https://img.shields.io/badge/license-MIT-blue) ![Target](https://img.shields.io/badge/target-ARMv5TE-lightgrey)
 
-## 0.2 Alpha — development snapshot
+Tessera/OS is a small, experimental operating system built around a single purpose: exploring cellular automata on a classic handheld computer. The eventual goal is to boot directly into TesseraGrid, without Windows CE or a general-purpose desktop.
 
-- Conway Life, HighLife, Brian's Brain, Wireworld and Langton's Ant; 48 × 48 grid, 12 catalog patterns, random generation, run/pause, step, four speeds, fixed/wrapping boundary and continuous stylus editing.
-- Native freestanding C, two pages of portrait controls, undo and a volatile RAM save/load slot.
-- Life/HighLife RLE import/export over the reference serial port; CRC-checked binary snapshots for all five rules.
-- Read-only FAT16/FAT32 root-directory reader, with virtual SD card loading of `TESSERA.RLE` and `TESSERA.SAV` on QEMU VersatilePB.
-- Graphical keyboard and mouse-as-stylus on the reference board.
-- Separately linked PXA255 RAM-handoff prototype with framebuffer inheritance, OS timer and a diagnostic input mailbox. Its code executes in a PXA255 CPU model with simulated peripherals, not on the iPAQ itself.
+Written in freestanding C, it adapts the MIT-licensed simulation engine from TesseraGrid Pocket for the HP Jornada 620LX. It is an independent project within the TesseraGrid family, developed by Honey Badger Universe LLC.
 
-![Reference emulator display](docs/reference-screen.png)
+![Tessera/OS running in QEMU](docs/reference-screen.png)
 
-*Actual QEMU VersatilePB reference screen, paused on the Pulsar pattern. Not a photograph of physical iPAQ hardware.*
+*Actual 240 x 320 reference emulator display, showing the Pulsar pattern. Physical iPAQ boot is not yet supported.*
+
+## What works today
+
+- Conway's Game of Life, HighLife, Brian's Brain, Wireworld and Langton's Ant.
+- 48 x 48 simulation grid, 12 built-in patterns, random seeds, fixed or wrapping boundaries.
+- Run, pause, single-step, four speeds, stylus editing and undo.
+- Portrait interface with two control pages and a volatile RAM save/load slot.
+- Life/HighLife RLE import and export over serial; CRC-checked snapshots for all five rules.
+- Read-only FAT16/FAT32 pattern and snapshot loading from a virtual SD card.
+- Freestanding ARM reference image with graphical keyboard and mouse-as-stylus input in QEMU.
+
+## Target hardware and current status
+
+| HP iPAQ h4150 | Specification |
+| --- | --- |
+| Processor | Intel PXA255, 400 MHz (ARMv5TE) |
+| Memory | 64 MB SDRAM |
+| Display | 240 x 320, 16-bit color touchscreen |
+| Input | Stylus and hardware buttons |
+| Storage | SD slot |
+
+The QEMU VersatilePB reference image boots and runs the simulation. A separate PXA255 RAM-handoff prototype executes in a CPU model with simulated framebuffer, timer and input peripherals. Neither is a qualified physical iPAQ boot image.
+
+The next step is a reversible RAM boot on the actual handheld, followed by native LCD, touch, button, SD and power-management support. Persistent direct boot comes later, once recovery is established. **Do not flash either current image.**
 
 ## Build and run
 
-Install the Arm GNU Toolchain, a host C compiler, Python 3 and QEMU. The Makefile defaults to the Mac Studio's Arm GNU Toolchain path; on Linux or another installation, override `ARM_CC=arm-none-eabi-gcc ARM_OBJCOPY=arm-none-eabi-objcopy`.
+Requirements: Arm GNU Toolchain, host C compiler, Python 3 and QEMU. The Makefile defaults to the development machine's toolchain path; override `ARM_CC=arm-none-eabi-gcc ARM_OBJCOPY=arm-none-eabi-objcopy` if needed.
 
 ```sh
 make
@@ -28,18 +47,29 @@ make run
 make smoke
 ```
 
-In the QEMU display use the keyboard or click/drag the mouse as a stylus. In the serial console press `?` for state; Space runs/pauses, N steps, M changes rule, P cycles seeds, H switches control pages. O undoes, V/L save/load RAM. I imports RLE (finish with Ctrl-D, Escape cancels), U exports. J/K load RLE/snapshot from a virtual SD card.
+Use the graphical keyboard or mouse in QEMU. Serial console controls:
 
-To create a **new regular file** containing a sample virtual card, prepare a Life RLE file and run:
+| Key | Action |
+| --- | --- |
+| Space / N | Run or pause / single-step |
+| M / P / H | Change rule / cycle patterns / switch control pages |
+| O / V / L | Undo / save to RAM / load from RAM |
+| I / U | Import / export RLE |
+| J / K | Load RLE / snapshot from virtual SD |
+| ? | Show state |
+
+Finish serial RLE import with Ctrl-D; Escape cancels. RAM saves do not survive restart.
+
+### Virtual SD card
 
 ```sh
 python3 tools/mkpatterncard.py build/patterns.img sample.rle
 make run SD_IMAGE=build/patterns.img
 ```
 
-An optional `--snapshot file.sav` adds a Tessera/OS snapshot. The reader only accepts the files named above (maximum 8192 bytes each); it does not write to the card. QEMU uses a temporary snapshot overlay to protect the backing image. RAM saves do not survive restart.
+Create a new regular image file, not a physical device. Optional `--snapshot file.sav` adds a snapshot. The reader accepts `TESSERA.RLE` and `TESSERA.SAV` (up to 8192 bytes each). It is read-only; QEMU also uses a temporary snapshot overlay.
 
-## PXA255 prototype
+### PXA255 RAM prototype
 
 ```sh
 make pxa
@@ -48,14 +78,17 @@ build/venv-pxa/bin/pip install unicorn==2.1.4
 make pxa-emulate PXA_PYTHON=build/venv-pxa/bin/python
 ```
 
-The above builds a RAM-only experiment and runs its instructions with mock peripherals. The link address is provisional and the custom boot ABI requires a loader adapter. This is **not** a flashable ROM, CE executable, or a qualified iPAQ boot image. Do not flash either target.
+This is a RAM-only experiment with a provisional link address and custom loader ABI, not a CE executable or flashable ROM.
 
-## Physical hardware
+## Development notes
 
-The target h4150 has a 400 MHz PXA255, 64 MB SDRAM and 240 × 320 16-bit color touchscreen. First inventory the actual unit, ROM and recovery options after the sync cable arrives. Prefer a reversible RAM boot. The iPAQ-specific loader, LCD initialization, real touch/buttons, SD controller and power management are still outstanding. See the [hardware roadmap](docs/HARDWARE.md).
+Host engine, storage and PXA handoff tests passed on December 17, 2026, along with QEMU boot, input, timer and read-only SD checks. Physical hardware has not yet been connected or modified.
 
-## Verification — 2026-12-17
+- [Hardware bring-up roadmap](docs/HARDWARE.md)
+- [Pocket/OS project origins](docs/POCKET_OS_ORIGINS.md)
 
-The host simulation, pattern and snapshot tests, FAT reader tests, and PXA handoff/timer tests passed. The freestanding reference image booted in QEMU, accepted graphical keyboard/mouse and serial input, advanced the simulation timer, loaded both SD files without changing the card image, and produced a 240 × 320 LCD capture. The separate PXA255 instruction-execution test passed valid/invalid handoff, timer, input mailbox and framebuffer checks. No physical iPAQ has been connected or modified.
+## License
 
-MIT license.
+[MIT](LICENSE) - Honey Badger Universe LLC.
+
+An independent, non-commercial hobby project. Because it works... 'nuff said.
