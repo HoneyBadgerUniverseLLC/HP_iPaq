@@ -17,12 +17,23 @@ static void layout(HWND h){
  RECT r;GetClientRect(h,&r);viewport=ce_view(r.right,r.bottom);
 }
 static void redraw(HWND h){InvalidateRect(h,NULL,FALSE);}
+/* Never clear any pixel covered by the next frame. The completed DIB is
+   blitted once; only letterbox margins are painted separately. */
+static void fill_margins(HDC dc,RECT rc){
+ RECT r; HBRUSH brush=(HBRUSH)GetStockObject(BLACK_BRUSH);
+ if(viewport.w<=0||viewport.h<=0){FillRect(dc,&rc,brush);return;}
+ r=rc;r.right=viewport.x;if(r.right>r.left)FillRect(dc,&r,brush);
+ r=rc;r.left=viewport.x+viewport.w;if(r.right>r.left)FillRect(dc,&r,brush);
+ r.left=viewport.x;r.right=viewport.x+viewport.w;
+ r.top=rc.top;r.bottom=viewport.y;if(r.bottom>r.top)FillRect(dc,&r,brush);
+ r.top=viewport.y+viewport.h;r.bottom=rc.bottom;if(r.bottom>r.top)FillRect(dc,&r,brush);
+}
 static void paint(HWND h){
  PAINTSTRUCT ps; HDC dc; RECT rc; int result=1;
  appliance_draw(&app,pixels);
  ce_bgr24(pixels,dib);
  dc=BeginPaint(h,&ps);
- GetClientRect(h,&rc);FillRect(dc,&rc,(HBRUSH)GetStockObject(BLACK_BRUSH));
+ GetClientRect(h,&rc);fill_margins(dc,rc);
  if(viewport.w>0&&viewport.h>0)
   result=StretchDIBits(dc,viewport.x,viewport.y,viewport.w,
    viewport.h,0,0,SCREEN_W,SCREEN_H,dib,&bitmap,DIB_RGB_COLORS,SRCCOPY);
