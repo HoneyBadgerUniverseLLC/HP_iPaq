@@ -1,8 +1,8 @@
 # Tessera/OS
 
-**A dedicated cellular automata operating system for the HP iPAQ h4150.**
+[Start here: User guide](docs/USER_GUIDE.md) | [Technical guide](docs/TECHNICAL_GUIDE.md)
 
-![Status](https://img.shields.io/badge/status-0.2%20Alpha-orange) ![License](https://img.shields.io/badge/license-MIT-blue) ![Target](https://img.shields.io/badge/target-ARMv5TE-lightgrey)
+A dedicated cellular automata operating system for the HP iPAQ h4150. Version 0.2 Alpha is a reference-emulator and RAM-handoff development build.
 
 Tessera/OS is a small, experimental operating system built around a single purpose: exploring cellular automata on a classic handheld computer. The eventual goal is to boot directly into TesseraGrid, without Windows CE or a general-purpose desktop.
 
