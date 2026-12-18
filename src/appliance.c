@@ -134,7 +134,8 @@ int appliance_touch(Appliance *a,int x,int y,unsigned pressed){
 void appliance_draw(const Appliance *a,uint16_t *f){
  unsigned x,y,k,i;int bx,by;const char *label;
  rect(f,0,0,SCREEN_W,SCREEN_H,bg);
- rect(f,0,0,SCREEN_W,24,teal);text(f,10,5,"TESSERA/OS",2,RGB(255,255,255));
+ rect(f,0,0,SCREEN_W,24,teal);text(f,10,5,"TESSERAGRID",2,RGB(255,255,255));
+ rect(f,192,2,46,20,soft);text(f,195,6,"EXIT",1,ink);
  text(f,8,27,names[a->grid.mode],1,ink);
  text(f,144,27,a->card_result==1?"CARD OK":a->card_result==2?"CARD ERROR":tg_catalog_name(a->seed_index),1,ink);
  rect(f,GRID_X-2,GRID_Y-2,TG_W*CELL+4,TG_H*CELL+4,border);
