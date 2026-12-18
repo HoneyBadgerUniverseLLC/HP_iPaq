@@ -23,3 +23,28 @@ References:
 3. Qualify the actual LCD controller, DMA descriptors, scanout format, panel timings and backlight. Identify touchscreen controller and buttons; implement and calibrate the real events. Use known board evidence, not guessed GPIO settings.
 4. Derive real SD-controller read-only access, then reuse the FAT reader. Investigate battery, power-off and suspend/resume.
 5. After reversible RAM-boot qualification and a verified recovery plan, consider persistent direct boot. The eventual aim is a standalone Tessera/OS appliance, not a Windows CE application; keep the stock system intact until that path is proven.
+
+## Offline loader-planning research
+
+The host-only `tools/pxa_ram_plan.py` reads the built ELF symbols and checks
+that the raw binary matches it byte for byte. Its planner checks the entire
+image/BSS/stack reservation, boot-info block, framebuffer, mailbox and
+caller-supplied extra SDRAM reservations (for example LCD DMA descriptors).
+It does not discover physical RAM, decide which addresses are safe on the
+iPAQ, access hardware, emit flash media or implement HaRET's ABI. Its mock
+boot-info serializer is used only by the emulator; readiness flags are
+synthetic, not a physical-board assertion.
+
+Run `make pxa-plan-test pxa-emulate` with the ARM toolchain available.
+A second synthetic address can be tested with
+`make -B PXA_LOAD_ADDR=0xa0400000 pxa-plan-test pxa-emulate`.
+Set ARM_CC and ARM_OBJCOPY for the installed toolchain; override PXA_NM
+if needed. Rebuild with -B when changing PXA_LOAD_ADDR. The alternate
+address is a test of link-time placement, not runtime relocation and
+not a proposed hardware address.
+
+The factory h4150 ROM (1.00.07 ENG on the unit under study) still needs
+an independently verified readback and recovery path. The RAM-only
+hardware entry, LCD DMA state, physical memory reservations and touch
+controller remain unqualified. Do not deploy these test images to the
+device or modify its ROM based on emulator results.

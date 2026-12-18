@@ -42,10 +42,15 @@ build/tessera-pxa255-ram.bin: build/tessera-pxa255-ram.elf
 	$(ARM_OBJCOPY) -O binary $< $@
 .PHONY: pxa-emulate
 PXA_PYTHON ?= python3
+PXA_NM ?= $(patsubst %objcopy,%nm,$(ARM_OBJCOPY))
 pxa-emulate: pxa
-	$(PXA_PYTHON) tests/pxa_emulate.py
+	PXA_NM="$(PXA_NM)" PXA_OBJCOPY="$(ARM_OBJCOPY)" $(PXA_PYTHON) tests/pxa_emulate.py
 .PHONY: storage-test
 build/storage-test: src/storage.c src/storage.h tests/storage_test.c | build
 	$(CC) $(CFLAGS) -Isrc src/storage.c tests/storage_test.c -o $@
 storage-test: build/storage-test
 	./build/storage-test
+
+.PHONY: pxa-plan-test
+pxa-plan-test: pxa
+	PXA_NM="$(PXA_NM)" PXA_OBJCOPY="$(ARM_OBJCOPY)" $(PXA_PYTHON) tests/pxa_plan_test.py

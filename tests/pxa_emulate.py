@@ -2,12 +2,18 @@
 """Execute the actual XScale RAM image against mocked SDRAM, OSCR and inherited LCD."""
 import pathlib
 import struct
+import sys
 from unicorn import Uc, UC_ARCH_ARM, UC_MODE_ARM, UC_PROT_READ
 from unicorn.arm_const import UC_CPU_ARM_PXA255, UC_CPU_ARM_PXA270, UC_ARM_REG_R0, UC_ARM_REG_CPSR, UC_ARM_REG_PC
 
 ROOT=pathlib.Path(__file__).resolve().parents[1]
-CODE=(ROOT/'build/tessera-pxa255-ram.bin').read_bytes()
-ENTRY=0xa0100000
+sys.path.insert(0,str(ROOT/'tools'))
+from pxa_ram_plan import read_image, plan, simulated_info
+IMAGE=read_image(ROOT/'build/tessera-pxa255-ram.elf', ROOT/'build/tessera-pxa255-ram.bin')
+CODE=IMAGE.payload
+ENTRY=IMAGE.entry
+RAM_BYTES=0x800000
+IMAGE_MAP_BYTES=(IMAGE.stack_top-ENTRY+0xfff)&~0xfff
 INFO=0xa0010000
 FB=0xa0200000
 MAIL=0xa0300000
@@ -20,12 +26,13 @@ def machine(flags=15,fb=FB,cpu=UC_CPU_ARM_PXA255):
  # Only explicitly assigned memory regions exist. An unexpected peripheral
  # access or write to a boot-info page will fault rather than silently pass.
  u.mem_map(INFO,0x1000)
- u.mem_map(ENTRY,0x40000)
+ u.mem_map(ENTRY,IMAGE_MAP_BYTES)
  u.mem_map(FB,0x28000)
  u.mem_map(MAIL,0x1000)
  u.mem_write(ENTRY,CODE)
- u.mem_write(INFO,pack(0x42534f54,1,56,flags,0xa0000000,0x400000,
-                        fb,STRIDE,STRIDE*320,240,320,1,MAIL,60))
+ if flags==15 and fb==FB:
+  plan(IMAGE,RAM_BYTES,INFO,fb,STRIDE,STRIDE*320,MAIL)
+ u.mem_write(INFO,simulated_info(RAM_BYTES,fb,STRIDE,STRIDE*320,MAIL,flags))
  u.mem_protect(INFO,0x1000,UC_PROT_READ)
  clock={'ticks':0xffff0000,'reads':0}
  def read(uc,off,size,opaque):
