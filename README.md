@@ -1,94 +1,39 @@
-# Tessera/OS
+# TesseraGrid for Windows CE 4
 
-[Start here: User guide](docs/USER_GUIDE.md) | [Technical guide](docs/TECHNICAL_GUIDE.md)
+A lightweight native cellular automata application for classic ARM Pocket PCs,
+initially targeting the HP iPAQ h4150 with Windows Mobile 2003 (CE 4.20).
+This is a normal Windows CE application, not an operating system, ROM or
+bootloader. No firmware replacement or SD card is required.
 
-A dedicated cellular automata operating system for the HP iPAQ h4150. Version 0.2 Alpha is a reference-emulator and RAM-handoff development build.
+## Features
 
-Tessera/OS is a small, experimental operating system built around a single purpose: exploring cellular automata on a classic handheld computer. The eventual goal is to boot directly into TesseraGrid, without Windows CE or a general-purpose desktop.
+- Five rules: Life, HighLife, Brian's Brain, Wireworld and Langton's Ant.
+- 48 x 48 grid, 12 built-in patterns, random seeds and wrap/fixed boundaries.
+- Run, pause, single-step, four speeds, stylus drawing and hardware navigation.
+- Undo and one in-memory save/load slot. No network or raw disk access.
 
-Written in freestanding C, it adapts the MIT-licensed simulation engine from TesseraGrid Pocket for the HP Jornada 620LX. It is an independent project within the TesseraGrid family, developed by Honey Badger Universe LLC.
+The first native ARMv4 executable has been built using CeGCC 0.59.1 with
+Windows CE 4.00 subsystem metadata and only the OS COREDLL dependency.
+The host engine and display mapping tests pass. **Physical CE execution is
+not yet verified.** RLE and snapshot file import/export are not yet exposed
+by this version; their portable codecs remain in the engine.
 
-![Tessera/OS running in QEMU](docs/reference-screen.png)
+[User guide](docs/USER_GUIDE.md) · [Technical guide](docs/TECHNICAL_GUIDE.md)
 
-*Actual 240 x 320 reference emulator display, showing the Pulsar pattern. Physical iPAQ boot is not yet supported.*
+## Build
 
-## What works today
-
-- Conway's Game of Life, HighLife, Brian's Brain, Wireworld and Langton's Ant.
-- 48 x 48 simulation grid, 12 built-in patterns, random seeds, fixed or wrapping boundaries.
-- Run, pause, single-step, four speeds, stylus editing and undo.
-- Portrait interface with two control pages and a volatile RAM save/load slot.
-- Life/HighLife RLE import and export over serial; CRC-checked snapshots for all five rules.
-- Read-only FAT16/FAT32 pattern and snapshot loading from a virtual SD card.
-- Freestanding ARM reference image with graphical keyboard and mouse-as-stylus input in QEMU.
-
-## Target hardware and current status
-
-| HP iPAQ h4150 | Specification |
-| --- | --- |
-| Processor | Intel PXA255, 400 MHz (ARMv5TE) |
-| Memory | 64 MB SDRAM |
-| Display | 240 x 320, 16-bit color touchscreen |
-| Input | Stylus and hardware buttons |
-| Storage | SD slot |
-
-The QEMU VersatilePB reference image boots and runs the simulation. A separate PXA255 RAM-handoff prototype executes in a CPU model with simulated framebuffer, timer and input peripherals. Neither is a qualified physical iPAQ boot image.
-
-The next step is a reversible RAM boot on the actual handheld, followed by native LCD, touch, button, SD and power-management support. Persistent direct boot comes later, once recovery is established. **Do not flash either current image.**
-
-## Build and run
-
-Requirements: Arm GNU Toolchain, host C compiler, Python 3 and QEMU. The Makefile defaults to the development machine's toolchain path; override `ARM_CC=arm-none-eabi-gcc ARM_OBJCOPY=arm-none-eabi-objcopy` if needed.
+Use the ARM mingw32ce variant of [CeGCC](https://cegcc.sourceforge.net/).
+With its compiler and objdump on PATH:
 
 ```sh
-make
-make test storage-test pxa-test
-make run
-make smoke
+make test
+make all inspect
 ```
 
-Use the graphical keyboard or mouse in QEMU. Serial console controls:
-
-| Key | Action |
-| --- | --- |
-| Space / N | Run or pause / single-step |
-| M / P / H | Change rule / cycle patterns / switch control pages |
-| O / V / L | Undo / save to RAM / load from RAM |
-| I / U | Import / export RLE |
-| J / K | Load RLE / snapshot from virtual SD |
-| ? | Show state |
-
-Finish serial RLE import with Ctrl-D; Escape cancels. RAM saves do not survive restart.
-
-### Virtual SD card
-
-```sh
-python3 tools/mkpatterncard.py build/patterns.img sample.rle
-make run SD_IMAGE=build/patterns.img
-```
-
-Create a new regular image file, not a physical device. Optional `--snapshot file.sav` adds a snapshot. The reader accepts `TESSERA.RLE` and `TESSERA.SAV` (up to 8192 bytes each). It is read-only; QEMU also uses a temporary snapshot overlay.
-
-### PXA255 RAM prototype
-
-```sh
-make pxa
-python3 -m venv build/venv-pxa
-build/venv-pxa/bin/pip install unicorn==2.1.4
-make pxa-emulate PXA_PYTHON=build/venv-pxa/bin/python
-```
-
-This is a RAM-only experiment with a provisional link address and custom loader ABI, not a CE executable or flashable ROM.
-
-## Development notes
-
-Host engine, storage and PXA handoff tests passed on December 17, 2026, along with QEMU boot, input, timer and read-only SD checks. Physical hardware has not yet been connected or modified.
-
-- [Hardware bring-up roadmap](docs/HARDWARE.md)
-- [Pocket/OS project origins](docs/POCKET_OS_ORIGINS.md)
+Output: `build/TesseraGrid.exe`. Transfer it using ActiveSync to a normal
+folder on an ARM Pocket PC. Launch it from File Explorer. No installer or
+additional DLLs are intended. Use EXIT to close; the RAM save is lost.
 
 ## License
 
-[MIT](LICENSE) - Honey Badger Universe LLC.
-
-An independent, non-commercial hobby project. Because it works... 'nuff said.
+[MIT](LICENSE) — Honey Badger Universe LLC.
